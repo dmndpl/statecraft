@@ -13,11 +13,20 @@ Statecraft is a research platform for publicly disclosed US political trades. Tr
 ## API contracts
 
 - Keep source evidence and uncertainty visible when working with disclosure data. Evaluate copy-trade ideas using information available after publication.
+- Design resource-oriented endpoints where practical: use nouns for paths, HTTP methods for actions, query parameters for filtering and pagination, and response codes that match the outcome. Keep paths, payloads, and error responses consistent across resources.
+- Use the [OpenAPI Specification](https://spec.openapis.org/oas/latest.html) for the machine-readable contract and [HTTP Semantics (RFC 9110)](https://www.rfc-editor.org/rfc/rfc9110.html) for method and status-code behavior. Consider [Problem Details (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457.html) when designing a shared error format; do not silently adopt it before the API needs that decision.
+- Make API design decisions explicit when adding endpoints: resource identity, filters, pagination, ordering, error shape, and compatibility. If a material choice is unclear, explain the options and run it by the user before committing to a contract.
 - Define API request and response models in Python. After changing routes or models, run `uv run python scripts/export_openapi.py` in `apps/api/`, then `npm run types:generate` in `apps/web/`. Commit both generated files in `apps/web/src/api/`.
 - Use the generated `paths` and `components` types through `openapi-fetch`. Keep TypeScript strict; avoid `any` and unchecked type assertions at the API boundary.
 
+## Python typing
+
+- Type all backend function parameters and returns, including internal helpers and tests. Use precise domain types and Pydantic models at API boundaries; prefer explicit optionality and discriminated variants over loose dictionaries or `Any`.
+- Run `ty check .` as part of backend verification. Keep type errors at zero; fix their causes instead of adding broad ignores or casts. Use narrow suppressions only when a library boundary makes them necessary, with a short explanation.
+- Ruff's annotation rules complement `ty` by catching missing annotations. Preserve both checks when adding Python code.
+
 ## Checks
 
-- In `apps/api/`: `uv run pytest -q` and `uv run ruff check .`.
+- In `apps/api/`: `uv run pytest -q`, `uv run ruff check .`, and `uv run ty check .`.
 - In `apps/web/`: `npm run build` and `npm run types:check`.
 - Run the relevant checks after changes. Read `README.md` for setup and development commands.

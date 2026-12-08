@@ -65,7 +65,7 @@ npm run types:generate
 npm run typecheck
 ```
 
-Check the backend with `uv run pytest` and `uv run ruff check .` from `apps/api`. Check the frontend with `npm run build` and `npm run types:check` from `apps/web`.
+Check the backend with `uv run pytest`, `uv run ruff check .`, and `uv run ty check .` from `apps/api`. Check the frontend with `npm run build` and `npm run types:check` from `apps/web`.
 
 ## Status
 
