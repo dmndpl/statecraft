@@ -16,6 +16,7 @@ Statecraft is a research platform for publicly disclosed US political trades. Tr
 - Design resource-oriented endpoints where practical: use nouns for paths, HTTP methods for actions, query parameters for filtering and pagination, and response codes that match the outcome. Keep paths, payloads, and error responses consistent across resources.
 - Use the [OpenAPI Specification](https://spec.openapis.org/oas/latest.html) for the machine-readable contract and [HTTP Semantics (RFC 9110)](https://www.rfc-editor.org/rfc/rfc9110.html) for method and status-code behavior. Consider [Problem Details (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457.html) when designing a shared error format; do not silently adopt it before the API needs that decision.
 - Make API design decisions explicit when adding endpoints: resource identity, filters, pagination, ordering, error shape, and compatibility. If a material choice is unclear, explain the options and run it by the user before committing to a contract.
+- Keep request and response schemas lean. A rich domain model does not need to cross the wire intact: define endpoint-specific Pydantic models containing only the fields that request accepts or that response needs, and map explicitly between them and domain values. Avoid exposing internal fields or computing unused response data.
 - Define API request and response models in Python. After changing routes or models, run `uv run python scripts/export_openapi.py` in `apps/api/`, then `npm run types:generate` in `apps/web/`. Commit both generated files in `apps/web/src/api/`.
 - Use the generated `paths` and `components` types through `openapi-fetch`. Keep TypeScript strict; avoid `any` and unchecked type assertions at the API boundary.
 
@@ -30,7 +31,7 @@ Statecraft is a research platform for publicly disclosed US political trades. Tr
 - Prefer functional core logic: small, deterministic functions with explicit inputs and outputs. Keep I/O, time, randomness, and mutable state at the edges so research calculations are easy to test and replay.
 - Distinguish queries that read data from commands that change state. Name them for their intent and keep side effects explicit; do not add a CQRS framework or duplicate models without a concrete need.
 - Put external services and storage behind narrow, typed adapters when they are introduced. Translate provider and persistence representations at the boundary rather than letting them shape domain logic.
-- Represent meaningful domain values with types that make their invariants explicit. Prefer lightweight Python models such as `NewType`, enums, typed tuples, `TypedDict`, or frozen dataclasses when they fit; use Pydantic where runtime validation or API serialization is needed. Keep transport, provider, and domain schemas distinct when their semantics differ.
+- Represent meaningful domain values with types that make their invariants explicit. Domain models can be as rich as the behavior requires; keep transport, provider, and domain schemas distinct when their semantics differ.
 - Introduce abstractions only when a real use case needs them. Favor straightforward code and measured performance over speculative flexibility.
 
 ## Checks
