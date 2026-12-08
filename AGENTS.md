@@ -25,6 +25,14 @@ Statecraft is a research platform for publicly disclosed US political trades. Tr
 - Run `ty check .` as part of backend verification. Keep type errors at zero; fix their causes instead of adding broad ignores or casts. Use narrow suppressions only when a library boundary makes them necessary, with a short explanation.
 - Ruff's annotation rules complement `ty` by catching missing annotations. Preserve both checks when adding Python code.
 
+## Implementation style
+
+- Prefer functional core logic: small, deterministic functions with explicit inputs and outputs. Keep I/O, time, randomness, and mutable state at the edges so research calculations are easy to test and replay.
+- Distinguish queries that read data from commands that change state. Name them for their intent and keep side effects explicit; do not add a CQRS framework or duplicate models without a concrete need.
+- Put external services and storage behind narrow, typed adapters when they are introduced. Translate provider and persistence representations at the boundary rather than letting them shape domain logic.
+- Represent meaningful domain values with types that make their invariants explicit. Prefer lightweight Python models such as `NewType`, enums, typed tuples, `TypedDict`, or frozen dataclasses when they fit; use Pydantic where runtime validation or API serialization is needed. Keep transport, provider, and domain schemas distinct when their semantics differ.
+- Introduce abstractions only when a real use case needs them. Favor straightforward code and measured performance over speculative flexibility.
+
 ## Checks
 
 - In `apps/api/`: `uv run pytest -q`, `uv run ruff check .`, and `uv run ty check .`.
