@@ -17,6 +17,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.uv-cache/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -29,6 +30,7 @@ node_modules/
 dist/
 build/
 coverage/
+*.tsbuildinfo
 
 # Local datasets and databases
 data/

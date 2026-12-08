@@ -1,0 +1,26 @@
+{
+  "name": "statecraft-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "types:generate": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
+    "types:check": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts --check"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "openapi-typescript": "^7.0.0",
+    "typescript": "^5.0.0",
+    "vite": "^7.0.0"
+  }
+}

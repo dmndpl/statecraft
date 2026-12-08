@@ -20,6 +20,53 @@ Track publicly disclosed trades by US political officeholders, investigate poten
 - Track corrections and duplicate filings without silently changing the historical record.
 - Start with research and paper trading before considering brokerage execution.
 
+## Repository layout
+
+```text
+apps/
+  api/                  FastAPI application, Python models, and API tests
+    src/statecraft_api/
+    tests/
+  web/                  React, TypeScript, and Vite frontend
+    src/api/             Generated OpenAPI contract and TypeScript types
+```
+
+The API owns the data model and publishes an OpenAPI contract. The web app generates types from that contract and uses strict TypeScript settings, including checked index access and exact optional properties. Keep business logic and source normalization in the API; keep presentation and user interactions in the web app. Add API routers by feature as the project grows.
+
+## Local development
+
+Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), and Node.js 20+.
+
+In one terminal:
+
+```sh
+cd apps/api
+uv sync --extra dev
+uv run fastapi dev src/statecraft_api/main.py
+```
+
+In another terminal:
+
+```sh
+cd apps/web
+npm install
+npm run dev
+```
+
+Vite serves the web app at `http://localhost:5173` and proxies `/api` requests to FastAPI on port 8000. FastAPI serves API documentation at `http://127.0.0.1:8000/docs`.
+
+After changing API routes or response models, regenerate the frontend contract:
+
+```sh
+cd apps/api
+uv run python scripts/export_openapi.py
+cd ../web
+npm run types:generate
+npm run typecheck
+```
+
+Check the backend with `uv run pytest` and `uv run ruff check .` from `apps/api`. Check the frontend with `npm run build` and `npm run types:check` from `apps/web`.
+
 ## Status
 
-Project initialized. Data ingestion, the application, alerts, and strategy evaluation are not implemented yet.
+The API health route and frontend shell are implemented. Disclosure ingestion, trade history, alerts, and strategy evaluation are still to be built.
