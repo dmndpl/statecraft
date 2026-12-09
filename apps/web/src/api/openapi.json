@@ -25,10 +25,100 @@
           }
         }
       }
+    },
+    "/api/disclosure-snapshots": {
+      "post": {
+        "tags": [
+          "disclosures"
+        ],
+        "summary": "Refresh Disclosure Snapshot",
+        "description": "Synchronously import the requested disclosure dataset revision.",
+        "operationId": "refresh_disclosure_snapshot_api_disclosure_snapshots_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshDisclosureSnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ImportedSnapshotResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnchangedSnapshotResponse"
+                    }
+                  ],
+                  "title": "Response Refresh Disclosure Snapshot Api Disclosure Snapshots Post",
+                  "discriminator": {
+                    "propertyName": "status",
+                    "mapping": {
+                      "imported": "#/components/schemas/ImportedSnapshotResponse",
+                      "unchanged": "#/components/schemas/UnchangedSnapshotResponse"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -41,6 +131,133 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "ImportedSnapshotResponse": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "status": {
+            "type": "string",
+            "const": "imported",
+            "title": "Status"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "political_filings",
+                "political_trades",
+                "political_trade_events"
+              ]
+            },
+            "type": "object",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "status",
+          "counts"
+        ],
+        "title": "ImportedSnapshotResponse"
+      },
+      "RefreshDisclosureSnapshotRequest": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^(latest|[0-9a-f]{40})$",
+            "title": "Revision",
+            "description": "latest, or a pinned 40-character dataset commit"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "force"
+        ],
+        "title": "RefreshDisclosureSnapshotRequest"
+      },
+      "RefreshErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "RefreshErrorResponse"
+      },
+      "UnchangedSnapshotResponse": {
+        "properties": {
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "status": {
+            "type": "string",
+            "const": "unchanged",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "status"
+        ],
+        "title": "UnchangedSnapshotResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

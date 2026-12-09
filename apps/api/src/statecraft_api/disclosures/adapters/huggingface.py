@@ -17,7 +17,7 @@ from statecraft_api.disclosures.errors import (
     SourcePathInvalid,
     SourceUnavailable,
 )
-from statecraft_api.disclosures.models import SnapshotManifest, SourceFile
+from statecraft_api.disclosures.provider_schemas import SnapshotManifest, SourceFile
 from statecraft_api.disclosures.result import failure, success, variants
 from statecraft_api.disclosures.values.revision import DatasetRevision, parse_revision
 

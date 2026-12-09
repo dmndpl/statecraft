@@ -12,7 +12,8 @@ from statecraft_api.disclosures.errors import (
     QueryOperationFailed,
     QueryTimeInvalid,
 )
-from statecraft_api.disclosures.models import ProviderEvent, TradeEvent
+from statecraft_api.disclosures.models import TradeEvent
+from statecraft_api.disclosures.provider_schemas import ProviderEvent
 from statecraft_api.disclosures.result import failure, success
 
 

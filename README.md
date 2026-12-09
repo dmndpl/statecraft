@@ -31,7 +31,7 @@ apps/
     src/api/             Generated OpenAPI contract and TypeScript types
 ```
 
-The API owns the data model and publishes an OpenAPI contract. The web app generates types from that contract and uses strict TypeScript settings, including checked index access and exact optional properties. Keep business logic and source normalization in the API; keep presentation and user interactions in the web app. Add API routers by feature as the project grows.
+The API owns the data model and publishes an OpenAPI contract. The web app generates types from that contract and uses strict TypeScript settings, including checked index access and exact optional properties. Keep business logic and source normalization in the API; keep presentation and user interactions in the web app. Each API subdomain owns and exports its router: `disclosures/` and `system/` contain their own endpoints. `main.py` creates the app and includes those routers.
 
 The backend includes `returns` for typed `Result` values in operations with expected failures. Add other effect types only when a concrete need appears.
 
@@ -88,5 +88,15 @@ uv run python -m statecraft_api.disclosures.cli as-of 2024-02-15T00:00:00+00:00 
 `import` resolves the current Hugging Face commit, then uses that pinned revision for `snapshot.json` and all three Parquet tables. Pass `--revision COMMIT_HASH` to replay a specific 40-character commit, or `--force` to rebuild an already active revision from cached files. Verified Parquet files are cached under `apps/api/data/disclosure-sources/`; the active research database is `apps/api/data/disclosures.sqlite`. Both paths are ignored by Git. Pass `--database` and `--cache-dir` before the command to change them.
 
 The importer checks each file's size and SHA-256 against the manifest and validates table row counts. A refresh replaces the active rows in one SQLite transaction; a failed import leaves the previous revision active. Repeating the same revision does not duplicate records. The database retains the imported manifest, each provider row, the source Parquet file and row index, and a lean event-version projection. The cache retains the verified Parquet bytes. It does not download official filing PDFs; event rows retain the official filing URL and the provider's additional evidence fields in their source payload.
+
+With the API running locally, refresh the current dataset revision through HTTP:
+
+```sh
+curl -X POST http://127.0.0.1:8000/api/disclosure-snapshots \
+  -H 'Content-Type: application/json' \
+  -d '{"revision":"latest","force":false}'
+```
+
+The required JSON body accepts `revision` as `"latest"` or a pinned 40-character commit and `force` as a boolean. The request waits for the import and returns the resolved `revision` and a `status` of `imported` or `unchanged`. Imported results include per-table `counts`. It uses the same database and cache paths as the CLI. Invalid request bodies return `422`, source lookup or validation failures return `502`, and local import failures return `500`. HTTP models live in `disclosures/api_models.py`; provider parsing schemas live in `disclosures/provider_schemas.py` and do not cross the API boundary. This is a local administrative endpoint; add access control before exposing it publicly.
 
 The `as-of` command queries reconciled event versions using the provider's `availableAt` and `supersededAt` timestamps. It represents reconstructed public availability, not what a live Statecraft collector observed historically. A later analysis must account for execution after the information became public and for uncertainty in the provider's availability estimates. Values remain reported ranges, and an absent ticker is not inferred from a description.

@@ -1,14 +1,8 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
 
-
-class HealthResponse(BaseModel):
-    status: str
-
+from statecraft_api.disclosures import router as disclosures_router
+from statecraft_api.system import router as system_router
 
 app = FastAPI(title="Statecraft API", version="0.1.0")
-
-
-@app.get("/api/health", response_model=HealthResponse, tags=["system"])
-def health() -> HealthResponse:
-    return HealthResponse(status="ok")
+app.include_router(system_router)
+app.include_router(disclosures_router)

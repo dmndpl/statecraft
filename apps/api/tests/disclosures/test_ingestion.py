@@ -24,11 +24,11 @@ from statecraft_api.disclosures.errors import (
     SourceChecksumMismatch,
 )
 from statecraft_api.disclosures.ingestion import import_snapshot
-from statecraft_api.disclosures.models import (
+from statecraft_api.disclosures.models import TradeEvent
+from statecraft_api.disclosures.provider_schemas import (
     ProviderEvent,
     SnapshotManifest,
     SourceFile,
-    TradeEvent,
 )
 from statecraft_api.disclosures.result import variants
 from statecraft_api.disclosures.values.revision import DatasetRevision, parse_revision
