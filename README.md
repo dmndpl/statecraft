@@ -35,6 +35,8 @@ The API owns the data model and publishes an OpenAPI contract. The web app gener
 
 The backend includes `returns` for typed `Result` values in operations with expected failures. Add other effect types only when a concrete need appears.
 
+FastAPI creates one SQLAlchemy engine for the app lifespan and disposes it on shutdown. The engine pools SQLite connections; the disclosure route receives it through a dependency and the importer checks out a connection only for database work. The importer commits a complete refresh or rolls it back. The CLI creates and disposes its own engine for the same repository code.
+
 ## Local development
 
 Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), and Node.js 20+.

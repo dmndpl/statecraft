@@ -1,5 +1,6 @@
 import hashlib
 import json
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import assert_never
@@ -7,10 +8,13 @@ from typing import assert_never
 import pyarrow as arrow
 import pyarrow.parquet as parquet
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from pytest import MonkeyPatch
 from returns.result import Failure, Result, Success
+from sqlalchemy.engine import Engine
 
+from statecraft_api.database import create_database_engine
 from statecraft_api.disclosures.adapters import huggingface
 from statecraft_api.disclosures.adapters.repository import (
     DisclosureRepository,
@@ -32,6 +36,14 @@ from statecraft_api.disclosures.provider_schemas import (
 )
 from statecraft_api.disclosures.result import variants
 from statecraft_api.disclosures.values.revision import DatasetRevision, parse_revision
+from statecraft_api.main import create_app
+
+
+@pytest.fixture
+def engine(tmp_path: Path) -> Iterator[Engine]:
+    database_engine = create_database_engine(tmp_path / "research.sqlite")
+    yield database_engine
+    database_engine.dispose()
 
 
 def _revision(raw: str) -> DatasetRevision:
@@ -122,7 +134,7 @@ def _snapshot(tmp_path: Path) -> tuple[SnapshotManifest, bytes, dict[str, Path]]
     return SnapshotManifest.model_validate_json(raw), raw, source_files
 
 
-def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
+def test_http_refresh_uses_lifespan_database(
     tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:
     manifest, raw, source_files = _snapshot(tmp_path)
@@ -134,9 +146,38 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
         "statecraft_api.disclosures.ingestion.fetch_file",
         lambda revision, source, cache_dir: Success(source_files[source.public_path]),
     )
-    database = tmp_path / "research.sqlite"
+    database = tmp_path / "http-research.sqlite"
     revision = _revision("a" * 40)
-    first = import_snapshot(revision, database, tmp_path, datetime.now(UTC))
+    with TestClient(create_app(database)) as client:
+        response = client.post(
+            "/api/disclosure-snapshots", json={"revision": revision, "force": False}
+        )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "imported"
+    assert response.json()["counts"]["political_trade_events"] == 2
+    engine = create_database_engine(database)
+    try:
+        with engine.connect() as connection:
+            assert DisclosureRepository(connection).active_revision() == revision
+    finally:
+        engine.dispose()
+
+
+def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
+    tmp_path: Path, monkeypatch: MonkeyPatch, engine: Engine
+) -> None:
+    manifest, raw, source_files = _snapshot(tmp_path)
+    monkeypatch.setattr(
+        "statecraft_api.disclosures.ingestion.fetch_manifest",
+        lambda revision: Success((manifest, raw)),
+    )
+    monkeypatch.setattr(
+        "statecraft_api.disclosures.ingestion.fetch_file",
+        lambda revision, source, cache_dir: Success(source_files[source.public_path]),
+    )
+    revision = _revision("a" * 40)
+    first = import_snapshot(revision, engine, tmp_path, datetime.now(UTC))
     match variants(first):
         case Success(summary):
             assert summary.counts["political_trade_events"] == 2
@@ -144,7 +185,7 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
             pytest.fail(f"Unexpected import failure: {error}")
         case _ as unreachable:
             assert_never(unreachable)
-    second = import_snapshot(revision, database, tmp_path, datetime.now(UTC))
+    second = import_snapshot(revision, engine, tmp_path, datetime.now(UTC))
     match variants(second):
         case Success(summary):
             assert summary.skipped
@@ -153,7 +194,7 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
         case _ as unreachable:
             assert_never(unreachable)
     rebuilt = import_snapshot(
-        revision, database, tmp_path, datetime.now(UTC), force=True
+        revision, engine, tmp_path, datetime.now(UTC), force=True
     )
     match variants(rebuilt):
         case Success(summary):
@@ -162,8 +203,8 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
             pytest.fail(f"Unexpected import failure: {error}")
         case _ as unreachable:
             assert_never(unreachable)
-    repository = DisclosureRepository(database)
-    try:
+    with engine.connect() as connection:
+        repository = DisclosureRepository(connection)
         assert (
             _expect_events(repository.trades_as_of(datetime(2024, 1, 31, tzinfo=UTC)))
             == []
@@ -177,8 +218,6 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
         assert [event.version for event in before] == [1]
         assert [event.version for event in after] == [2]
         assert before[0].source_url == "https://example.org/filing-1"
-    finally:
-        repository.close()
 
     bad_payload = json.loads(raw)
     bad_payload["tables"]["political_trade_events"]["rows"] = 3
@@ -188,7 +227,7 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
         lambda revision: Success((bad_manifest, raw)),
     )
     rejected = import_snapshot(
-        _revision("b" * 40), database, tmp_path, datetime.now(UTC)
+        _revision("b" * 40), engine, tmp_path, datetime.now(UTC)
     )
     match variants(rejected):
         case Failure(RowCountMismatch(table, expected, actual)):
@@ -199,8 +238,8 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
             pytest.fail(f"Expected failure, got: {summary}")
         case _ as unreachable:
             assert_never(unreachable)
-    repository = DisclosureRepository(database)
-    try:
+    with engine.connect() as connection:
+        repository = DisclosureRepository(connection)
         assert repository.active_revision() == revision
         assert [
             event.version
@@ -208,8 +247,6 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
                 repository.trades_as_of(datetime(2024, 3, 1, tzinfo=UTC))
             )
         ] == [2]
-    finally:
-        repository.close()
 
 
 def test_checksum_mismatch_is_rejected(
@@ -235,9 +272,9 @@ def test_provider_timestamp_without_timezone_is_utc() -> None:
     assert _provider_utc(datetime(2024, 7, 1, 12)) == "2024-07-01T12:00:00+00:00"
 
 
-def test_as_of_requires_timezone_as_typed_failure(tmp_path: Path) -> None:
-    repository = DisclosureRepository(tmp_path / "research.sqlite")
-    try:
+def test_as_of_requires_timezone_as_typed_failure(engine: Engine) -> None:
+    with engine.connect() as connection:
+        repository = DisclosureRepository(connection)
         match variants(repository.trades_as_of(datetime(2024, 7, 1, 12))):
             case Failure(QueryTimeInvalid(timestamp)):
                 assert timestamp == "2024-07-01T12:00:00"
@@ -247,8 +284,6 @@ def test_as_of_requires_timezone_as_typed_failure(tmp_path: Path) -> None:
                 pytest.fail(f"Expected failure, got: {events}")
             case _ as unreachable:
                 assert_never(unreachable)
-    finally:
-        repository.close()
 
 
 def test_revision_parser_rejects_non_commit_values() -> None:

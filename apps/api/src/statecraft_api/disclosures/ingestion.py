@@ -1,4 +1,3 @@
-import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -8,6 +7,8 @@ import pyarrow.parquet as parquet
 from pyarrow import ArrowException
 from pydantic import ValidationError
 from returns.result import Failure, Result, Success
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from statecraft_api.disclosures.adapters.huggingface import fetch_file, fetch_manifest
 from statecraft_api.disclosures.adapters.repository import DisclosureRepository
@@ -40,7 +41,7 @@ class ImportSummary:
 
 def import_snapshot(
     revision: DatasetRevision,
-    database: Path,
+    engine: Engine,
     cache_dir: Path,
     imported_at: datetime,
     force: bool = False,
@@ -74,35 +75,44 @@ def import_snapshot(
                     case _ as unreachable:
                         assert_never(unreachable)
     try:
-        repository = DisclosureRepository(database)
-    except (OSError, sqlite3.Error) as exc:
+        connection = engine.connect()
+    except SQLAlchemyError as exc:
         return failure(ImportOperationFailed("open_database", str(exc)))
-    published = False
-    try:
-        if repository.active_revision() == revision and not force:
-            return success(ImportSummary(revision, {}, skipped=True))
-        repository.begin()
-        counts: dict[TableName, int] = {table: 0 for table in TABLES}
-        for table in TABLES:
-            for source_path, path in files[table]:
-                try:
-                    source_rows = parquet.read_table(path).to_pylist()
-                except (OSError, ArrowException) as exc:
-                    return failure(
-                        ImportOperationFailed("read_parquet", f"{source_path}: {exc}")
+    with connection:
+        published = False
+        try:
+            repository = DisclosureRepository(connection)
+            if repository.active_revision() == revision and not force:
+                return success(ImportSummary(revision, {}, skipped=True))
+            repository.begin()
+            counts: dict[TableName, int] = {table: 0 for table in TABLES}
+            for table in TABLES:
+                for source_path, path in files[table]:
+                    try:
+                        source_rows = parquet.read_table(path).to_pylist()
+                    except (OSError, ArrowException) as exc:
+                        return failure(
+                            ImportOperationFailed(
+                                "read_parquet", f"{source_path}: {exc}"
+                            )
+                        )
+                    counts[table] += repository.add_rows(
+                        table, source_path, iter(source_rows)
                     )
-                counts[table] += repository.add_rows(
-                    table, source_path, iter(source_rows)
-                )
-            if counts[table] != manifest.tables[table].rows:
-                expected = manifest.tables[table].rows
-                return failure(RowCountMismatch(table, expected, counts[table]))
-        repository.publish(revision, manifest_raw, imported_at.astimezone(UTC))
-        published = True
-        return success(ImportSummary(revision, counts, skipped=False))
-    except (OSError, ValueError, TypeError, ValidationError, sqlite3.Error) as exc:
-        return failure(ImportOperationFailed("write_database", str(exc)))
-    finally:
-        if not published:
-            repository.rollback()
-        repository.close()
+                if counts[table] != manifest.tables[table].rows:
+                    expected = manifest.tables[table].rows
+                    return failure(RowCountMismatch(table, expected, counts[table]))
+            repository.publish(revision, manifest_raw, imported_at.astimezone(UTC))
+            published = True
+            return success(ImportSummary(revision, counts, skipped=False))
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            ValidationError,
+            SQLAlchemyError,
+        ) as exc:
+            return failure(ImportOperationFailed("write_database", str(exc)))
+        finally:
+            if not published:
+                connection.rollback()

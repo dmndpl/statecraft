@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import assert_never
+from typing import Annotated, assert_never
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from returns.result import Failure, Success
+from sqlalchemy.engine import Engine
 
+from statecraft_api.database import get_database_engine
 from statecraft_api.disclosures.adapters.huggingface import resolve_revision
 from statecraft_api.disclosures.api_models import (
     DisclosureSnapshotResponse,
@@ -32,6 +34,7 @@ DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 )
 def refresh_disclosure_snapshot(
     request: RefreshDisclosureSnapshotRequest,
+    engine: Annotated[Engine, Depends(get_database_engine)],
 ) -> DisclosureSnapshotResponse:
     """Synchronously import the requested disclosure dataset revision."""
     revision_result = (
@@ -50,7 +53,7 @@ def refresh_disclosure_snapshot(
 
     result = import_snapshot(
         revision,
-        DATA_DIR / "disclosures.sqlite",
+        engine,
         DATA_DIR / "disclosure-sources",
         datetime.now(UTC),
         force=request.force,

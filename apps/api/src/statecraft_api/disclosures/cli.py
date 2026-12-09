@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import assert_never
 
 from returns.result import Failure, Success
+from sqlalchemy.exc import SQLAlchemyError
 
+from statecraft_api.database import create_database_engine
 from statecraft_api.disclosures.adapters.huggingface import resolve_revision
 from statecraft_api.disclosures.adapters.repository import DisclosureRepository
 from statecraft_api.disclosures.errors import describe_error
@@ -60,37 +62,49 @@ def main() -> int:
                     parser.error(describe_error(error))
                 case _ as unreachable:
                     assert_never(unreachable)
-        result = import_snapshot(
-            revision,
-            arguments.database,
-            arguments.cache_dir,
-            datetime.now(UTC),
-            force=arguments.force,
-        )
-        match variants(result):
-            case Success(summary):
-                print(json.dumps(asdict(summary)))
-                return 0
-            case Failure(error):
-                parser.error(describe_error(error))
-            case _ as unreachable:
-                assert_never(unreachable)
+        try:
+            engine = create_database_engine(arguments.database)
+        except (OSError, SQLAlchemyError) as exc:
+            parser.error(f"Cannot open database: {exc}")
+        try:
+            result = import_snapshot(
+                revision,
+                engine,
+                arguments.cache_dir,
+                datetime.now(UTC),
+                force=arguments.force,
+            )
+            match variants(result):
+                case Success(summary):
+                    print(json.dumps(asdict(summary)))
+                    return 0
+                case Failure(error):
+                    parser.error(describe_error(error))
+                case _ as unreachable:
+                    assert_never(unreachable)
+        finally:
+            engine.dispose()
 
     if arguments.timestamp.tzinfo is None or arguments.limit < 1:
         parser.error("as-of requires a timezone-aware timestamp and a positive limit")
-    repository = DisclosureRepository(arguments.database)
     try:
-        query_result = repository.trades_as_of(arguments.timestamp, arguments.limit)
-        match variants(query_result):
-            case Success(events):
-                for event in events:
-                    print(json.dumps(asdict(event), default=str))
-            case Failure(error):
-                parser.error(describe_error(error))
-            case _ as unreachable:
-                assert_never(unreachable)
+        engine = create_database_engine(arguments.database)
+    except (OSError, SQLAlchemyError) as exc:
+        parser.error(f"Cannot open database: {exc}")
+    try:
+        with engine.connect() as connection:
+            repository = DisclosureRepository(connection)
+            query_result = repository.trades_as_of(arguments.timestamp, arguments.limit)
+            match variants(query_result):
+                case Success(events):
+                    for event in events:
+                        print(json.dumps(asdict(event), default=str))
+                case Failure(error):
+                    parser.error(describe_error(error))
+                case _ as unreachable:
+                    assert_never(unreachable)
     finally:
-        repository.close()
+        engine.dispose()
     return 0
 
 
