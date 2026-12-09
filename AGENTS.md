@@ -29,6 +29,8 @@ Statecraft is a research platform for publicly disclosed US political trades. Tr
 ## Implementation style
 
 - Prefer functional core logic: small, deterministic functions with explicit inputs and outputs. Keep I/O, time, randomness, and mutable state at the edges so research calculations are easy to test and replay.
+- Use `returns.result.Result` with `Success` and `Failure` for expected, recoverable failures in backend operations. Give the failure side a meaningful type, handle both outcomes at the boundary, and translate failures into HTTP responses there. Do not wrap infallible functions or use `Result` as a substitute for programming errors.
+- Start with `Result` only. Introduce `IO`, `IOResult`, or other `returns` abstractions when a real use case justifies them.
 - Distinguish queries that read data from commands that change state. Name them for their intent and keep side effects explicit; do not add a CQRS framework or duplicate models without a concrete need.
 - Put external services and storage behind narrow, typed adapters when they are introduced. Translate provider and persistence representations at the boundary rather than letting them shape domain logic.
 - Represent meaningful domain values with types that make their invariants explicit. Domain models can be as rich as the behavior requires; keep transport, provider, and domain schemas distinct when their semantics differ.

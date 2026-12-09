@@ -33,6 +33,8 @@ apps/
 
 The API owns the data model and publishes an OpenAPI contract. The web app generates types from that contract and uses strict TypeScript settings, including checked index access and exact optional properties. Keep business logic and source normalization in the API; keep presentation and user interactions in the web app. Add API routers by feature as the project grows.
 
+The backend includes `returns` for typed `Result` values in operations with expected failures. Add other effect types only when a concrete need appears.
+
 ## Local development
 
 Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), and Node.js 20+.
