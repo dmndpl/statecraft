@@ -36,7 +36,9 @@ Statecraft is a research platform for publicly disclosed US political trades. Tr
 - Use `returns.result.Result` with `Success` and `Failure` for expected, recoverable failures in backend operations. Give the failure side a meaningful type, handle both outcomes at the boundary, and translate failures into HTTP responses there. Do not wrap infallible functions or use `Result` as a substitute for programming errors.
 - Start with `Result` only. Introduce `IO`, `IOResult`, or other `returns` abstractions when a real use case justifies them.
 - Distinguish queries that read data from commands that change state. Name them for their intent and keep side effects explicit; do not add a CQRS framework or duplicate models without a concrete need.
-- Put external services and storage behind narrow, typed adapters when they are introduced. Translate provider and persistence representations at the boundary rather than letting them shape domain logic.
+- Define small `typing.Protocol` contracts at stable boundaries when multiple implementations or isolated tests need them. A producer can publish the protocol for the capability it offers; consumers type against that contract. Keep the protocol independent of concrete adapter classes and focused on operations consumers actually use.
+- Apply inversion of control at the shell: construct concrete adapters at a clear composition point, then pass them explicitly to the code that needs them. FastAPI dependency injection may wire request-scoped dependencies at the HTTP boundary; avoid service locators and hidden global dependencies.
+- Translate provider and persistence representations at adapter boundaries rather than letting them shape domain logic. Do not create a protocol or wrapper for every class without a real boundary.
 - Represent meaningful domain values with types that make their invariants explicit. Domain models can be as rich as the behavior requires; keep transport, provider, and domain schemas distinct when their semantics differ.
 - Introduce abstractions only when a real use case needs them. Favor straightforward code and measured performance over speculative flexibility.
 
