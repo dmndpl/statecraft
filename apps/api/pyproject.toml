@@ -5,6 +5,7 @@ description = "Statecraft API"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi[standard]>=0.115,<1",
+    "pyarrow>=18,<24",
     "returns>=0.30,<1",
 ]
 

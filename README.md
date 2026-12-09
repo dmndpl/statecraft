@@ -71,4 +71,22 @@ Check the backend with `uv run pytest`, `uv run ruff check .`, and `uv run ty ch
 
 ## Status
 
-The API health route and frontend shell are implemented. Disclosure ingestion, trade history, alerts, and strategy evaluation are still to be built.
+The API health route, frontend shell, and a local congressional disclosure snapshot importer are implemented. Alerts and strategy evaluation are still to be built.
+
+## Local disclosure research data
+
+The API can import the [Austin Starks Congressional Stock Trades dataset](https://huggingface.co/datasets/austin-starks/congressional-stock-trades) for local research. Its [data-use notice](https://huggingface.co/datasets/austin-starks/congressional-stock-trades/blob/main/LICENSE_DATA.md) describes restrictions on uses of congressional financial disclosures. The software package's MIT license does not apply to the disclosure data.
+
+From `apps/api`:
+
+```sh
+uv sync --extra dev
+uv run python -m statecraft_api.disclosures.cli import
+uv run python -m statecraft_api.disclosures.cli as-of 2024-02-15T00:00:00+00:00 --limit 10
+```
+
+`import` resolves the current Hugging Face commit, then uses that pinned revision for `snapshot.json` and all three Parquet tables. Pass `--revision COMMIT_HASH` to replay a specific 40-character commit, or `--force` to rebuild an already active revision from cached files. Verified Parquet files are cached under `apps/api/data/disclosure-sources/`; the active research database is `apps/api/data/disclosures.sqlite`. Both paths are ignored by Git. Pass `--database` and `--cache-dir` before the command to change them.
+
+The importer checks each file's size and SHA-256 against the manifest and validates table row counts. A refresh replaces the active rows in one SQLite transaction; a failed import leaves the previous revision active. Repeating the same revision does not duplicate records. The database retains the imported manifest, each provider row, the source Parquet file and row index, and a lean event-version projection. The cache retains the verified Parquet bytes. It does not download official filing PDFs; event rows retain the official filing URL and the provider's additional evidence fields in their source payload.
+
+The `as-of` command queries reconciled event versions using the provider's `availableAt` and `supersededAt` timestamps. It represents reconstructed public availability, not what a live Statecraft collector observed historically. A later analysis must account for execution after the information became public and for uncertainty in the provider's availability estimates. Values remain reported ranges, and an absent ticker is not inferred from a description.
