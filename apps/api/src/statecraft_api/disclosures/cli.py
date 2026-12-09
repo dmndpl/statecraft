@@ -12,6 +12,7 @@ from statecraft_api.disclosures.adapters.repository import DisclosureRepository
 from statecraft_api.disclosures.errors import describe_error
 from statecraft_api.disclosures.ingestion import import_snapshot
 from statecraft_api.disclosures.result import variants
+from statecraft_api.disclosures.values.revision import parse_revision
 
 
 def main() -> int:
@@ -52,7 +53,13 @@ def main() -> int:
                 case _ as unreachable:
                     assert_never(unreachable)
         else:
-            revision = arguments.revision
+            match variants(parse_revision(arguments.revision)):
+                case Success(revision):
+                    pass
+                case Failure(error):
+                    parser.error(describe_error(error))
+                case _ as unreachable:
+                    assert_never(unreachable)
         result = import_snapshot(
             revision,
             arguments.database,

@@ -22,6 +22,7 @@ from statecraft_api.disclosures.errors import (
 )
 from statecraft_api.disclosures.models import TableName
 from statecraft_api.disclosures.result import failure, success, variants
+from statecraft_api.disclosures.values.revision import DatasetRevision
 
 TABLES: tuple[TableName, ...] = (
     "political_filings",
@@ -32,13 +33,13 @@ TABLES: tuple[TableName, ...] = (
 
 @dataclass(frozen=True)
 class ImportSummary:
-    revision: str
+    revision: DatasetRevision
     counts: dict[TableName, int]
     skipped: bool
 
 
 def import_snapshot(
-    revision: str,
+    revision: DatasetRevision,
     database: Path,
     cache_dir: Path,
     imported_at: datetime,

@@ -1,14 +1,13 @@
 import hashlib
 import json
-import re
 from pathlib import Path
+from typing import assert_never
 from urllib.request import urlopen
 
 from pydantic import ValidationError
-from returns.result import Result
+from returns.result import Failure, Result, Success
 
 from statecraft_api.disclosures.errors import (
-    InvalidRevision,
     ManifestInvalid,
     ManifestUnavailable,
     RevisionLookupFailed,
@@ -19,7 +18,8 @@ from statecraft_api.disclosures.errors import (
     SourceUnavailable,
 )
 from statecraft_api.disclosures.models import SnapshotManifest, SourceFile
-from statecraft_api.disclosures.result import failure, success
+from statecraft_api.disclosures.result import failure, success, variants
+from statecraft_api.disclosures.values.revision import DatasetRevision, parse_revision
 
 DATASET = "austin-starks/congressional-stock-trades"
 BASE_URL = f"https://huggingface.co/datasets/{DATASET}/resolve"
@@ -32,10 +32,8 @@ def _download(url: str) -> bytes:
 
 
 def fetch_manifest(
-    revision: str,
+    revision: DatasetRevision,
 ) -> Result[tuple[SnapshotManifest, bytes], SourceError]:
-    if re.fullmatch(r"[0-9a-f]{40}", revision) is None:
-        return failure(InvalidRevision(revision))
     try:
         raw = _download(f"{BASE_URL}/{revision}/snapshot.json")
     except OSError as exc:
@@ -48,7 +46,7 @@ def fetch_manifest(
 
 
 def fetch_file(
-    revision: str, source: SourceFile, cache_dir: Path
+    revision: DatasetRevision, source: SourceFile, cache_dir: Path
 ) -> Result[Path, SourceError]:
     if (
         not source.public_path.startswith("data/")
@@ -75,7 +73,7 @@ def _verified(raw: bytes, source: SourceFile) -> bool:
     return len(raw) == source.size and hashlib.sha256(raw).hexdigest() == source.sha256
 
 
-def resolve_revision() -> Result[str, SourceError]:
+def resolve_revision() -> Result[DatasetRevision, SourceError]:
     url = f"https://huggingface.co/api/datasets/{DATASET}/revision/main"
     try:
         payload = json.loads(_download(url))
@@ -85,7 +83,13 @@ def resolve_revision() -> Result[str, SourceError]:
     except (ValueError, KeyError, TypeError) as exc:
         return failure(RevisionResponseInvalid(str(exc)))
     match revision:
-        case str() if len(revision) == 40:
-            return success(revision)
+        case str():
+            match variants(parse_revision(revision)):
+                case Success(valid):
+                    return success(valid)
+                case Failure(_):
+                    return failure(RevisionResponseInvalid("Invalid commit hash"))
+                case _ as unreachable:
+                    assert_never(unreachable)
         case _:
             return failure(RevisionResponseInvalid("Invalid commit hash"))

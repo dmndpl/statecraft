@@ -17,6 +17,7 @@ from statecraft_api.disclosures.adapters.repository import (
     _provider_utc,
 )
 from statecraft_api.disclosures.errors import (
+    InvalidRevision,
     QueryError,
     QueryTimeInvalid,
     RowCountMismatch,
@@ -30,6 +31,17 @@ from statecraft_api.disclosures.models import (
     TradeEvent,
 )
 from statecraft_api.disclosures.result import variants
+from statecraft_api.disclosures.values.revision import DatasetRevision, parse_revision
+
+
+def _revision(raw: str) -> DatasetRevision:
+    match variants(parse_revision(raw)):
+        case Success(revision):
+            return revision
+        case Failure(error):
+            pytest.fail(f"Unexpected invalid revision: {error}")
+        case _ as unreachable:
+            assert_never(unreachable)
 
 
 def _expect_events(result: Result[list[TradeEvent], QueryError]) -> list[TradeEvent]:
@@ -123,7 +135,7 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
         lambda revision, source, cache_dir: Success(source_files[source.public_path]),
     )
     database = tmp_path / "research.sqlite"
-    revision = "a" * 40
+    revision = _revision("a" * 40)
     first = import_snapshot(revision, database, tmp_path, datetime.now(UTC))
     match variants(first):
         case Success(summary):
@@ -175,7 +187,9 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
         "statecraft_api.disclosures.ingestion.fetch_manifest",
         lambda revision: Success((bad_manifest, raw)),
     )
-    rejected = import_snapshot("b" * 40, database, tmp_path, datetime.now(UTC))
+    rejected = import_snapshot(
+        _revision("b" * 40), database, tmp_path, datetime.now(UTC)
+    )
     match variants(rejected):
         case Failure(RowCountMismatch(table, expected, actual)):
             assert (table, expected, actual) == ("political_trade_events", 3, 2)
@@ -205,7 +219,7 @@ def test_checksum_mismatch_is_rejected(
         publicPath="data/political_trades/example.parquet", size=3, sha256="0" * 64
     )
     monkeypatch.setattr(huggingface, "_download", lambda url: b"bad")
-    result = huggingface.fetch_file("revision-1", source, tmp_path)
+    result = huggingface.fetch_file(_revision("a" * 40), source, tmp_path)
     match variants(result):
         case Failure(SourceChecksumMismatch(path)):
             assert path == source.public_path
@@ -235,6 +249,18 @@ def test_as_of_requires_timezone_as_typed_failure(tmp_path: Path) -> None:
                 assert_never(unreachable)
     finally:
         repository.close()
+
+
+def test_revision_parser_rejects_non_commit_values() -> None:
+    match variants(parse_revision("main")):
+        case Failure(InvalidRevision(raw)):
+            assert raw == "main"
+        case Failure(error):
+            pytest.fail(f"Unexpected revision error: {error}")
+        case Success(revision):
+            pytest.fail(f"Expected rejection, got: {revision}")
+        case _ as unreachable:
+            assert_never(unreachable)
 
 
 def test_event_boundary_rejects_invalid_ranges_and_missing_evidence() -> None:
