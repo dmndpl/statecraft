@@ -31,7 +31,7 @@ Statecraft is a research platform for publicly disclosed US political trades. Tr
 
 ## Implementation style
 
-- Prefer functional core logic: small, deterministic functions with explicit inputs and outputs. Keep I/O, time, randomness, and mutable state at the edges so research calculations are easy to test and replay.
+- Organize backend code as an imperative, effectful shell around a functional, pure core to the extent practical. The shell handles HTTP, storage, network calls, clocks, logging, and orchestration; it passes explicit values into small deterministic domain functions and interprets their results. Keep I/O, randomness, and mutable state out of the core so calculations are easy to test and replay.
 - Express meaningful state changes as typed transition functions. Validate external data before constructing domain values; use `Result` for expected rejected transitions, and project the resulting state into the endpoint's lean response schema. Test valid transitions and rejected cases.
 - Use `returns.result.Result` with `Success` and `Failure` for expected, recoverable failures in backend operations. Give the failure side a meaningful type, handle both outcomes at the boundary, and translate failures into HTTP responses there. Do not wrap infallible functions or use `Result` as a substitute for programming errors.
 - Start with `Result` only. Introduce `IO`, `IOResult`, or other `returns` abstractions when a real use case justifies them.
