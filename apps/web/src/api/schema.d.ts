@@ -41,10 +41,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trade-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trade Events */
+        get: operations["get_trade_events_api_trade_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trade-events/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trade Event Summary */
+        get: operations["get_trade_event_summary_api_trade_events_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trade-events/timeseries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trade Event Timeseries */
+        get: operations["get_trade_event_timeseries_api_trade_events_timeseries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find Members */
+        get: operations["find_members_api_members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Member */
+        get: operations["get_member_api_members__member_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AmountSummary */
+        AmountSummary: {
+            /** Amount Low */
+            amount_low: string | null;
+            /** Amount High */
+            amount_high: string | null;
+            /** Count */
+            count: number;
+        };
+        /** FilingReference */
+        FilingReference: {
+            /** Doc Id */
+            doc_id: string;
+            /**
+             * Filing Date
+             * Format: date
+             */
+            filing_date: string;
+            /**
+             * Available At
+             * Format: date-time
+             */
+            available_at: string;
+            /** Source Url */
+            source_url: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -69,6 +180,80 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** MemberErrorResponse */
+        MemberErrorResponse: {
+            /** Detail */
+            detail: string;
+        };
+        /** MemberProfile */
+        MemberProfile: {
+            /** Member Id */
+            member_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Chamber */
+            chamber: string;
+            /** Event Count */
+            event_count: number;
+            /** Purchase Count */
+            purchase_count: number;
+            /** Sale Count */
+            sale_count: number;
+            /** Distinct Tickers */
+            distinct_tickers: number;
+            /** Filing Count */
+            filing_count: number;
+            /** First Transaction Date */
+            first_transaction_date: string | null;
+            /** Last Transaction Date */
+            last_transaction_date: string | null;
+            /**
+             * First Available At
+             * Format: date-time
+             */
+            first_available_at: string;
+            /**
+             * Last Available At
+             * Format: date-time
+             */
+            last_available_at: string;
+            /** Owner Counts */
+            owner_counts: components["schemas"]["OwnerCount"][];
+            /** Recent Filings */
+            recent_filings: components["schemas"]["FilingReference"][];
+        };
+        /** MemberSearchItem */
+        MemberSearchItem: {
+            /** Member Id */
+            member_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Chamber */
+            chamber: string;
+            /** Event Count */
+            event_count: number;
+        };
+        /** MemberSearchResponse */
+        MemberSearchResponse: {
+            /** Items */
+            items: components["schemas"]["MemberSearchItem"][];
+        };
+        /** MemberSummary */
+        MemberSummary: {
+            /** Member Id */
+            member_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Count */
+            count: number;
+        };
+        /** OwnerCount */
+        OwnerCount: {
+            /** Owner */
+            owner: string;
+            /** Count */
+            count: number;
+        };
         /** RefreshDisclosureSnapshotRequest */
         RefreshDisclosureSnapshotRequest: {
             /**
@@ -83,6 +268,121 @@ export interface components {
         RefreshErrorResponse: {
             /** Detail */
             detail: string;
+        };
+        /** TickerSummary */
+        TickerSummary: {
+            /** Ticker */
+            ticker: string;
+            /** Count */
+            count: number;
+        };
+        /** TradeEventPage */
+        TradeEventPage: {
+            /** Items */
+            items: components["schemas"]["TradeEventResponse"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+        };
+        /** TradeEventResponse */
+        TradeEventResponse: {
+            /** Event Id */
+            event_id: string;
+            /** Version */
+            version: number;
+            /** Chamber */
+            chamber: string;
+            /** Member Id */
+            member_id: string | null;
+            /** Display Name */
+            display_name: string | null;
+            /** Action */
+            action: string;
+            /** Owner */
+            owner: string | null;
+            /** Transaction Date */
+            transaction_date: string | null;
+            /** Ticker */
+            ticker: string | null;
+            /** Asset Description */
+            asset_description: string | null;
+            /** Amount Low */
+            amount_low: string | null;
+            /** Amount High */
+            amount_high: string | null;
+            /**
+             * Available At
+             * Format: date-time
+             */
+            available_at: string;
+            /** Source Doc Id */
+            source_doc_id: string;
+            /** Source Url */
+            source_url: string;
+        };
+        /** TradeEventSummary */
+        TradeEventSummary: {
+            /** Total */
+            total: number;
+            /** Purchases */
+            purchases: number;
+            /** Sales */
+            sales: number;
+            /** Distinct Members */
+            distinct_members: number;
+            /** Distinct Tickers */
+            distinct_tickers: number;
+            /** Members */
+            members: components["schemas"]["MemberSummary"][];
+            /** Tickers */
+            tickers: components["schemas"]["TickerSummary"][];
+            /** Amounts */
+            amounts: components["schemas"]["AmountSummary"][];
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+        };
+        /** TradeEventTimeBucket */
+        TradeEventTimeBucket: {
+            /** Period */
+            period: string;
+            /** Total */
+            total: number;
+            /** Purchases */
+            purchases: number;
+            /** Sales */
+            sales: number;
+            /** Amount Low Total */
+            amount_low_total: string | null;
+            /** Amount High Total */
+            amount_high_total: string | null;
+            /** Amount Events */
+            amount_events: number;
+        };
+        /** TradeEventTimeseries */
+        TradeEventTimeseries: {
+            /**
+             * Granularity
+             * @enum {string}
+             */
+            granularity: "year" | "month";
+            /** Points */
+            points: components["schemas"]["TradeEventTimeBucket"][];
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
         };
         /** UnchangedSnapshotResponse */
         UnchangedSnapshotResponse: {
@@ -183,6 +483,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshErrorResponse"];
+                };
+            };
+        };
+    };
+    get_trade_events_api_trade_events_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                member_id?: string | null;
+                member_name?: string | null;
+                ticker?: string | null;
+                action?: string | null;
+                chamber?: string | null;
+                available_from?: string | null;
+                available_to?: string | null;
+                limit?: number;
+                offset?: number;
+                sort_by?: "available_at" | "transaction_date" | "amount_low";
+                sort_order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeEventPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trade_event_summary_api_trade_events_summary_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                member_id?: string | null;
+                member_name?: string | null;
+                ticker?: string | null;
+                action?: string | null;
+                chamber?: string | null;
+                available_from?: string | null;
+                available_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeEventSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trade_event_timeseries_api_trade_events_timeseries_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                member_id?: string | null;
+                member_name?: string | null;
+                ticker?: string | null;
+                action?: string | null;
+                chamber?: string | null;
+                available_from?: string | null;
+                available_to?: string | null;
+                granularity?: "year" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeEventTimeseries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_members_api_members_get: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberErrorResponse"];
+                };
+            };
+        };
+    };
+    get_member_api_members__member_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProfile"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberErrorResponse"];
                 };
             };
         };

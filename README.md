@@ -102,3 +102,22 @@ curl -X POST http://127.0.0.1:8000/api/disclosure-snapshots \
 The required JSON body accepts `revision` as `"latest"` or a pinned 40-character commit and `force` as a boolean. The request waits for the import and returns the resolved `revision` and a `status` of `imported` or `unchanged`. Imported results include per-table `counts`. It uses the same database and cache paths as the CLI. Invalid request bodies return `422`, source lookup or validation failures return `502`, and local import failures return `500`. HTTP models live in `disclosures/api_models.py`; provider parsing schemas live in `disclosures/provider_schemas.py` and do not cross the API boundary. This is a local administrative endpoint; add access control before exposing it publicly.
 
 The `as-of` command queries reconciled event versions using the provider's `availableAt` and `supersededAt` timestamps. It represents reconstructed public availability, not what a live Statecraft collector observed historically. A later analysis must account for execution after the information became public and for uncertainty in the provider's availability estimates. Values remain reported ranges, and an absent ticker is not inferred from a description.
+
+## Disclosure research view
+
+The web app shows a paginated trade event feed, source filing links, and counts by member, ticker, and disclosed amount range. These read routes use the active local snapshot:
+
+- `GET /api/trade-events` returns the latest known event version at the requested time. It accepts `as_of` (timezone-aware ISO timestamp), exact `member_id`, case-insensitive name substring `member_name`, exact `ticker`, `action`, and `chamber` filters, inclusive `available_from` and `available_to` dates (UTC), plus `limit` (1–100, default 50) and `offset` (default 0). `sort_by` accepts `available_at` (default), `transaction_date`, or `amount_low`; `sort_order` accepts `asc` or `desc` (default). Reported ranges sort by lower bound, then upper bound. Missing values sort last, and ties use event ID and version. The response includes `total` and the effective `as_of`.
+- `GET /api/trade-events/summary` applies the same filters and returns totals, distinct member/ticker counts, and the ten most frequent members, tickers, and reported amount ranges. Ranges are reported bounds, not transaction values.
+- `GET /api/trade-events/timeseries` applies the same filters and groups event versions by `available_at` year (default) or month (`granularity=month`). It returns total, purchase, and sale counts, summed lower and upper reported amount bounds, and the number of events with both amount bounds per period. Zero-count periods between the first and last match have null amount totals. Events with an incomplete or missing amount range are excluded from the amount sums. The chart shows amount ranges as grey bars on a separate dollar scale from event counts. It shows the latest known version of each event as of the selected cutoff, so a later correction may move an event to its correction's availability period.
+
+Without `as_of`, the API uses the current UTC time. An event is visible when `available_at <= as_of` and `superseded_at` is absent or later than `as_of`. Filters are exact matches; empty results return `200` with zero counts. Invalid query parameters return `422`. These are research views of provider-reconstructed availability, not live observations or estimates of trade performance.
+
+## Member research view
+
+The web app's `/people` route searches members by name or Bioguide ID. Selecting a result opens `/people/{member_id}`, a direct-linkable disclosure profile with event and filing counts, owner categories, top tickers, a disclosure timeline, and source-linked recent filings and events. Member names in the trade feed open the same profile.
+
+- `GET /api/members?q=pelosi&limit=10` searches names and Bioguide IDs case-insensitively among members with active trade events. It returns IDs, display names, chambers, and event counts; the default limit is 10 and maximum is 50.
+- `GET /api/members/{member_id}` returns the member's latest-known disclosure profile, including the Bioguide ID, filing count, owner breakdown, event date coverage, and five recent filing links. Unknown IDs return `404`.
+
+This view uses only the imported disclosure dataset. It does not yet include biographical, committee, or legislative data. Household disclosures can include spouse and joint ownership; the profile presents those categories without attributing every trade personally to the member.
