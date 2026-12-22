@@ -249,6 +249,33 @@ def test_snapshot_import_is_idempotent_and_as_of_is_versioned(
         ] == [2]
 
 
+def test_unchanged_snapshot_skips_source_fetches(
+    tmp_path: Path, monkeypatch: MonkeyPatch, engine: Engine
+) -> None:
+    revision = _revision("a" * 40)
+    with engine.connect() as connection:
+        DisclosureRepository(connection).publish(revision, b"{}", datetime.now(UTC))
+    monkeypatch.setattr(
+        "statecraft_api.disclosures.ingestion.fetch_manifest",
+        lambda revision: pytest.fail("Unchanged import fetched the manifest"),
+    )
+    monkeypatch.setattr(
+        "statecraft_api.disclosures.ingestion.fetch_file",
+        lambda revision, source, cache_dir: pytest.fail(
+            "Unchanged import fetched a file"
+        ),
+    )
+
+    match variants(import_snapshot(revision, engine, tmp_path, datetime.now(UTC))):
+        case Success(summary):
+            assert summary.skipped
+            assert summary.counts == {}
+        case Failure(error):
+            pytest.fail(f"Unexpected import failure: {error}")
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
 def test_checksum_mismatch_is_rejected(
     tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:

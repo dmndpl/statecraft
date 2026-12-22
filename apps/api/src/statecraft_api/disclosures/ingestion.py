@@ -48,6 +48,13 @@ def import_snapshot(
 ) -> Result[ImportSummary, ImportError]:
     if imported_at.tzinfo is None:
         return failure(ImportTimeInvalid(imported_at.isoformat()))
+    if not force:
+        try:
+            with engine.connect() as connection:
+                if DisclosureRepository(connection).active_revision() == revision:
+                    return success(ImportSummary(revision, {}, skipped=True))
+        except SQLAlchemyError as exc:
+            return failure(ImportOperationFailed("open_database", str(exc)))
     manifest_result = fetch_manifest(revision)
     match variants(manifest_result):
         case Success((manifest, manifest_raw)):
