@@ -6,17 +6,17 @@ from returns.result import Result
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
 
-from statecraft_api.disclosures.api_models import (
-    AmountSummary,
-    MemberSummary,
-    TickerSummary,
-    TradeEventPage,
-    TradeEventResponse,
-    TradeEventSummary,
-    TradeEventTimeBucket,
-    TradeEventTimeseries,
-)
 from statecraft_api.disclosures.errors import QueryOperationFailed
+from statecraft_api.disclosures.models import (
+    AmountCount,
+    MemberCount,
+    TickerCount,
+    TradeEvent,
+    TradeEventPageData,
+    TradeEventSummaryData,
+    TradeEventTimeBucketData,
+    TradeEventTimeseriesData,
+)
 from statecraft_api.disclosures.result import failure, success
 
 SortBy = Literal["available_at", "transaction_date", "amount_low"]
@@ -92,7 +92,7 @@ def list_trade_events(
     offset: int,
     sort_by: SortBy,
     sort_order: SortOrder,
-) -> Result[TradeEventPage, QueryOperationFailed]:
+) -> Result[TradeEventPageData, QueryOperationFailed]:
     where, values = _where(
         as_of,
         member_id,
@@ -111,13 +111,14 @@ def list_trade_events(
         rows = connection.exec_driver_sql(
             f"""SELECT event_id, version, chamber, member_id, display_name,
                     action, owner, transaction_date, ticker, asset_description,
-                    amount_low, amount_high, available_at, source_doc_id, source_url
+                    amount_low, amount_high, available_at, superseded_at,
+                    source_doc_id, source_url
                 FROM event_version WHERE {where}
                 ORDER BY {order_by} LIMIT ? OFFSET ?""",
             (*values, limit, offset),
         ).mappings()
         items = [
-            TradeEventResponse(
+            TradeEvent(
                 event_id=row["event_id"],
                 version=row["version"],
                 chamber=row["chamber"],
@@ -125,12 +126,21 @@ def list_trade_events(
                 display_name=row["display_name"],
                 action=row["action"],
                 owner=row["owner"],
-                transaction_date=row["transaction_date"],
+                transaction_date=None
+                if row["transaction_date"] is None
+                else date.fromisoformat(row["transaction_date"]),
                 ticker=row["ticker"],
                 asset_description=row["asset_description"],
-                amount_low=row["amount_low"],
-                amount_high=row["amount_high"],
-                available_at=row["available_at"],
+                amount_low=None
+                if row["amount_low"] is None
+                else Decimal(row["amount_low"]),
+                amount_high=None
+                if row["amount_high"] is None
+                else Decimal(row["amount_high"]),
+                available_at=datetime.fromisoformat(row["available_at"]),
+                superseded_at=None
+                if row["superseded_at"] is None
+                else datetime.fromisoformat(row["superseded_at"]),
                 source_doc_id=row["source_doc_id"],
                 source_url=row["source_url"],
             )
@@ -139,8 +149,8 @@ def list_trade_events(
     except (SQLAlchemyError, ValueError) as exc:
         return failure(QueryOperationFailed(str(exc)))
     return success(
-        TradeEventPage(
-            items=items, total=total, limit=limit, offset=offset, as_of=as_of
+        TradeEventPageData(
+            items=tuple(items), total=total, limit=limit, offset=offset, as_of=as_of
         )
     )
 
@@ -155,7 +165,7 @@ def summarize_trade_events(
     chamber: str | None,
     available_from: date | None,
     available_to: date | None,
-) -> Result[TradeEventSummary, QueryOperationFailed]:
+) -> Result[TradeEventSummaryData, QueryOperationFailed]:
     where, values = _where(
         as_of,
         member_id,
@@ -181,7 +191,7 @@ def summarize_trade_events(
             .one()
         )
         members = [
-            MemberSummary(
+            MemberCount(
                 member_id=row["member_id"],
                 display_name=row["display_name"],
                 count=row["count"],
@@ -195,7 +205,7 @@ def summarize_trade_events(
             if row["member_id"] is not None
         ]
         tickers = [
-            TickerSummary(ticker=row["ticker"], count=row["count"])
+            TickerCount(ticker=row["ticker"], count=row["count"])
             for row in connection.exec_driver_sql(
                 f"""SELECT ticker, count(*) AS count FROM event_version
                     WHERE {where} AND ticker IS NOT NULL
@@ -204,7 +214,7 @@ def summarize_trade_events(
             ).mappings()
         ]
         amounts = [
-            AmountSummary(
+            AmountCount(
                 amount_low=None
                 if row["amount_low"] is None
                 else Decimal(row["amount_low"]),
@@ -224,23 +234,23 @@ def summarize_trade_events(
     except (SQLAlchemyError, ValueError) as exc:
         return failure(QueryOperationFailed(str(exc)))
     return success(
-        TradeEventSummary(
+        TradeEventSummaryData(
             total=totals["total"],
             purchases=totals["purchases"],
             sales=totals["sales"],
             distinct_members=totals["distinct_members"],
             distinct_tickers=totals["distinct_tickers"],
-            members=members,
-            tickers=tickers,
-            amounts=amounts,
+            members=tuple(members),
+            tickers=tuple(tickers),
+            amounts=tuple(amounts),
             as_of=as_of,
         )
     )
 
 
 def _fill_periods(
-    points: list[TradeEventTimeBucket], granularity: Granularity
-) -> list[TradeEventTimeBucket]:
+    points: list[TradeEventTimeBucketData], granularity: Granularity
+) -> list[TradeEventTimeBucketData]:
     if not points:
         return []
     by_period = {point.period: point for point in points}
@@ -252,13 +262,13 @@ def _fill_periods(
     end = date.fromisoformat(
         f"{last}-01" if granularity == "month" else f"{last}-01-01"
     )
-    filled: list[TradeEventTimeBucket] = []
+    filled: list[TradeEventTimeBucketData] = []
     while cursor <= end:
         period = cursor.strftime("%Y-%m" if granularity == "month" else "%Y")
         filled.append(
             by_period.get(
                 period,
-                TradeEventTimeBucket(
+                TradeEventTimeBucketData(
                     period=period,
                     total=0,
                     purchases=0,
@@ -291,7 +301,7 @@ def trade_event_timeseries(
     available_from: date | None,
     available_to: date | None,
     granularity: Granularity,
-) -> Result[TradeEventTimeseries, QueryOperationFailed]:
+) -> Result[TradeEventTimeseriesData, QueryOperationFailed]:
     where, values = _where(
         as_of,
         member_id,
@@ -320,7 +330,7 @@ def trade_event_timeseries(
                 count + 1,
             )
         points = [
-            TradeEventTimeBucket(
+            TradeEventTimeBucketData(
                 period=row["period"],
                 total=row["total"],
                 purchases=row["purchases"],
@@ -349,5 +359,7 @@ def trade_event_timeseries(
     except (SQLAlchemyError, ValueError) as exc:
         return failure(QueryOperationFailed(str(exc)))
     return success(
-        TradeEventTimeseries(granularity=granularity, points=filled, as_of=as_of)
+        TradeEventTimeseriesData(
+            granularity=granularity, points=tuple(filled), as_of=as_of
+        )
     )

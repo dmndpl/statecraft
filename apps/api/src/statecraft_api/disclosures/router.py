@@ -9,17 +9,27 @@ from sqlalchemy.engine import Engine
 from statecraft_api.database import get_database_engine
 from statecraft_api.disclosures.adapters.huggingface import resolve_revision
 from statecraft_api.disclosures.api_models import (
+    AmountSummary,
     DisclosureSnapshotResponse,
     ImportedSnapshotResponse,
+    MemberSummary,
     RefreshDisclosureSnapshotRequest,
     RefreshErrorResponse,
+    TickerSummary,
     TradeEventPage,
+    TradeEventResponse,
     TradeEventSummary,
+    TradeEventTimeBucket,
     TradeEventTimeseries,
     UnchangedSnapshotResponse,
 )
 from statecraft_api.disclosures.errors import ImportOperationFailed, describe_error
 from statecraft_api.disclosures.ingestion import import_snapshot
+from statecraft_api.disclosures.models import (
+    TradeEventPageData,
+    TradeEventSummaryData,
+    TradeEventTimeseriesData,
+)
 from statecraft_api.disclosures.queries import (
     Granularity,
     SortBy,
@@ -122,7 +132,7 @@ def get_trade_events(
         )
     match variants(result):
         case Success(page):
-            return page
+            return _trade_event_page_response(page)
         case Failure():
             raise HTTPException(status_code=500, detail="Trade events query failed")
         case _ as unreachable:
@@ -156,7 +166,7 @@ def get_trade_event_summary(
         )
     match variants(result):
         case Success(summary):
-            return summary
+            return _trade_event_summary_response(summary)
         case Failure():
             raise HTTPException(
                 status_code=500, detail="Trade event summary query failed"
@@ -209,10 +219,91 @@ def get_trade_event_timeseries(
         )
     match variants(result):
         case Success(series):
-            return series
+            return _trade_event_timeseries_response(series)
         case Failure():
             raise HTTPException(
                 status_code=500, detail="Trade event timeseries query failed"
             )
         case _ as unreachable:
             assert_never(unreachable)
+
+
+def _trade_event_page_response(page: TradeEventPageData) -> TradeEventPage:
+    return TradeEventPage(
+        items=[
+            TradeEventResponse(
+                event_id=event.event_id,
+                version=event.version,
+                chamber=event.chamber,
+                member_id=event.member_id,
+                display_name=event.display_name,
+                action=event.action,
+                owner=event.owner,
+                transaction_date=event.transaction_date,
+                ticker=event.ticker,
+                asset_description=event.asset_description,
+                amount_low=event.amount_low,
+                amount_high=event.amount_high,
+                available_at=event.available_at,
+                source_doc_id=event.source_doc_id,
+                source_url=event.source_url,
+            )
+            for event in page.items
+        ],
+        total=page.total,
+        limit=page.limit,
+        offset=page.offset,
+        as_of=page.as_of,
+    )
+
+
+def _trade_event_summary_response(summary: TradeEventSummaryData) -> TradeEventSummary:
+    return TradeEventSummary(
+        total=summary.total,
+        purchases=summary.purchases,
+        sales=summary.sales,
+        distinct_members=summary.distinct_members,
+        distinct_tickers=summary.distinct_tickers,
+        members=[
+            MemberSummary(
+                member_id=item.member_id,
+                display_name=item.display_name,
+                count=item.count,
+            )
+            for item in summary.members
+        ],
+        tickers=[
+            TickerSummary(ticker=item.ticker, count=item.count)
+            for item in summary.tickers
+        ],
+        amounts=[
+            AmountSummary(
+                amount_low=item.amount_low,
+                amount_high=item.amount_high,
+                count=item.count,
+            )
+            for item in summary.amounts
+        ],
+        as_of=summary.as_of,
+    )
+
+
+def _trade_event_timeseries_response(
+    series: TradeEventTimeseriesData,
+) -> TradeEventTimeseries:
+    return TradeEventTimeseries(
+        granularity=series.granularity,
+        points=[
+            TradeEventTimeBucket(
+                period=point.period,
+                total=point.total,
+                purchases=point.purchases,
+                sales=point.sales,
+                amount_low_total=point.amount_low_total,
+                amount_high_total=point.amount_high_total,
+                amount_events=point.amount_events,
+            )
+            for point in series.points
+        ],
+        as_of=series.as_of,
+    )
